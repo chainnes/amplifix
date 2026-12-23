@@ -10,10 +10,11 @@ type Props = {
   onPart: (part: PartId) => void;
   onStart: (songId: string) => void;
   onTuner: () => void;
+  onRange: () => void;
   onUpload: () => void;
 };
 
-export function HomeScreen({ part, onPart, onStart, onTuner, onUpload }: Props) {
+export function HomeScreen({ part, onPart, onStart, onTuner, onRange, onUpload }: Props) {
   return (
     <div className="home">
       <p className="lede">
@@ -93,6 +94,13 @@ export function HomeScreen({ part, onPart, onStart, onTuner, onUpload }: Props) 
             <span className="kicker">Tool</span>
             <span className="song-title">Free tuner</span>
             <span className="song-copy">Sing or play one note. See the nearest pitch and how many cents you are off.</span>
+          </button>
+          <button type="button" className="also" onClick={onRange}>
+            <span className="kicker">Tool</span>
+            <span className="song-title">Voice range</span>
+            <span className="song-copy">
+              Find your lowest and highest comfortable notes, see a voice-type suggestion, and match a song part.
+            </span>
           </button>
           <button type="button" className="also soon-card" onClick={onUpload}>
             <span className="kicker">Coming soon</span>

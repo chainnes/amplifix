@@ -4,7 +4,7 @@ import { resumeAudio } from "../audio/context.ts";
 import type { SessionMode } from "../types.ts";
 
 type Props = {
-  purpose: "play" | "tuner";
+  purpose: "play" | "tuner" | "range";
   songTitle?: string;
   onStart: (mode: SessionMode, stream: MediaStream | null) => void;
   onBack: () => void;
@@ -44,7 +44,7 @@ export function MicGate({ purpose, songTitle, onStart, onBack }: Props) {
 
   return (
     <section className="gate" aria-labelledby="mic-heading">
-      <p className="kicker">{purpose === "tuner" ? "Free tuner" : songTitle}</p>
+      <p className="kicker">{purpose === "tuner" ? "Free tuner" : purpose === "range" ? "Voice range" : songTitle}</p>
       <h1 id="mic-heading">Microphone</h1>
       <p>
         Amplifix measures pitch in this browser. The sound is not recorded, not saved, and not sent anywhere.
@@ -74,6 +74,11 @@ export function MicGate({ purpose, songTitle, onStart, onBack }: Props) {
             </button>
           </>
         ) : null}
+        {purpose === "range" ? (
+          <button type="button" className="ghost" onClick={() => void withoutMic("demo")} disabled={busy}>
+            Preview with a demo voice
+          </button>
+        ) : null}
         <button type="button" className="text" onClick={onBack} disabled={busy}>
           Back
         </button>
@@ -83,6 +88,11 @@ export function MicGate({ purpose, songTitle, onStart, onBack }: Props) {
           <li>The demo singer draws a scripted pitch so you can see scoring without singing.</li>
           <li>Listen only plays the guide and the lane. It does not score you.</li>
         </ul>
+      ) : purpose === "range" ? (
+        <p className="hint">
+          The demo voice sings a scripted lowest and highest note so you can try the range detector without a
+          microphone. It is not your voice.
+        </p>
       ) : (
         <p className="hint">The tuner needs a microphone. It does not play a backing track.</p>
       )}
