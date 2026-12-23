@@ -13,7 +13,7 @@ What you can do today:
 - Hear your line and the other parts as a simple synthesized guide, and turn each on or off.
 - See your live pitch on the lane, with a cents needle.
 - Get a score for the run: per note, per phrase, streak, and where you were most often flat or sharp.
-- Use a free tuner, or preview scoring with a labeled demo singer when no microphone is available.
+- Use a free tuner, check your comfortable voice range, or preview scoring with a labeled demo singer when no microphone is available.
 
 What is not built yet is listed under [Roadmap](#roadmap-requested-december-6-2026). The home screen still has an upload entry, and it is only a "coming soon" placeholder. It does not read a file.
 
@@ -31,6 +31,7 @@ What is not built yet is listed under [Roadmap](#roadmap-requested-december-6-20
 - **Score.** Each note is perfect within ±25 cents (100 points) or close within ±50 cents (80 points). Farther than that scores 0, and silence scores 0. A streak counts notes that are in tune or close. The end screen shows the overall percent, each phrase, and the pitches you were most often flat or sharp (leaning by 15 cents or more).
 - **Mic delay.** A slider from 0 to 250 ms shifts the pitch line so it can sit on the notes. The first estimate uses the browser’s input latency, output latency, and half the analysis window. Headphones make this much easier, because the guide tone can leak into the mic.
 - **Free tuner.** Sing or play a single note. The nearest equal-tempered pitch and the cents offset are shown. You can sound that note’s center as a reference.
+- **Voice range detector.** Find the lowest and highest notes that feel comfortable, either with a guided two-step hold or a free sweep. Amplifix suggests a voice type, recommends a built-in song part, and keeps a history of check-ins on this device. A labeled demo voice can run the same flow without a microphone.
 - **Demo singer.** A scripted pitch line, clearly labeled, so scoring can be previewed without a microphone. It is not your voice.
 - **Listen only.** Hear the guide and watch the lane. No score.
 - **Upload a song.** A placeholder, labeled coming soon. It does not read a file. Sheet-music upload and source separation are planned in the roadmap below. They are not implemented.
@@ -47,7 +48,7 @@ npm run dev
 The dev server is [http://127.0.0.1:4317](http://127.0.0.1:4317).
 
 ```bash
-npm test          # pitch math, scoring, song data
+npm test          # pitch math, scoring, song data, voice range
 npm run lint
 npm run build     # writes the static site to dist/
 npm run preview   # serves dist/ on port 4317
@@ -105,7 +106,7 @@ Names follow the key: the alto scale is F major, so B♭ is spelled as a flat. T
 
 ## Roadmap (requested December 6, 2026)
 
-These five items are planned. They are not in the prototype. No new code was added for them.
+Items 1–3 and 5 are still planned. Item 4, the voice range detector, is now in the prototype.
 
 ### 1. Sheet-music upload with automatic voice separation
 
@@ -127,9 +128,7 @@ A Smule / WeSing style view: one continuous pitch line taken from the score, wit
 
 ### 4. Voice range detector
 
-Find the lowest and highest note that feels comfortable. Classify the voice as soprano, mezzo, alto, tenor, baritone, or bass. Recommend which written part fits, and keep a history so the range can be compared over time.
-
-**Approach.** A short exercise asks you to sing down, then up, using the pitch detector that is already in the app. Store the lowest and highest MIDI note in `localStorage` with the date. Compare that span with typical voice-type bands and with the range of each part in the loaded score. Show the history as a list. This is a practice suggestion, not a formal voice classification.
+This is now in the prototype. See **Voice range detector** under Features, and [How voice range detection works](#how-voice-range-detection-works).
 
 ### 5. Installable phone web app
 
@@ -152,8 +151,14 @@ Make Amplifix a Progressive Web App: a web app manifest, a service worker, and a
 
 ## Privacy
 
-`getUserMedia` is requested only after you choose “Use microphone,” and the reason is explained first. Echo cancellation, noise suppression, and auto gain are turned off because they distort pitch. Audio is processed in memory and dropped when you leave the exercise or the tuner. Nothing is written to a server. The only `localStorage` keys are your last part, guide and harmony toggles, and an optional mic-delay setting.
+`getUserMedia` is requested only after you choose “Use microphone,” and the reason is explained first. Echo cancellation, noise suppression, and auto gain are turned off because they distort pitch. Audio is processed in memory and dropped when you leave the exercise, the tuner, or the range detector. Nothing is written to a server. The `localStorage` keys are your last part, guide and harmony toggles, an optional mic-delay setting, and saved voice-range check-ins.
 
 ## License of the music
 
 The Silent Night melody and the usual English lyric are public domain. The four-part notes shipped here were written for this practice tool. The scale and the arpeggio are original exercises.
+
+## How voice range detection works
+
+The range screen uses the same microphone path as the tuner. `PitchReader` copies the mic audio, `pitchy` estimates pitch with the McLeod method, and a reading is kept only when clarity is high enough. Guided mode asks for the lowest comfortable note, then the highest. A note locks after it stays steady for about 1.2 seconds. Brief dropouts, pitch glitches, and octave jumps do not reset that hold. Free sweep keeps any note that stays stable for about half a second and stretches the lowest and highest ends. The demo voice feeds a scripted MIDI line into the same lock logic.
+
+After both ends are known, Amplifix classifies the span as soprano, mezzo-soprano, alto, tenor, baritone, or bass, then compares that span with the soprano, alto, tenor, and bass lines in the built-in songs. Completed checks are stored in `localStorage` with the date, notes, span, and voice type.

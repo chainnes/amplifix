@@ -5,6 +5,7 @@ import { HomeScreen } from "./components/HomeScreen.tsx";
 import { Mark } from "./components/Mark.tsx";
 import { MicGate } from "./components/MicGate.tsx";
 import { PlayScreen } from "./components/PlayScreen.tsx";
+import { RangeScreen } from "./components/RangeScreen.tsx";
 import { ResultsScreen } from "./components/ResultsScreen.tsx";
 import { TunerScreen } from "./components/TunerScreen.tsx";
 import { UploadScreen } from "./components/UploadScreen.tsx";
@@ -16,13 +17,15 @@ type Route =
   | { name: "home" }
   | { name: "gate"; dest: "play"; songId: string }
   | { name: "gate"; dest: "tuner" }
+  | { name: "gate"; dest: "range" }
   | { name: "play"; songId: string; mode: SessionMode; attempt: number; stream: MediaStream | null }
   | { name: "results"; result: RunResult }
   | { name: "tuner"; attempt: number; stream: MediaStream }
+  | { name: "range"; attempt: number; stream: MediaStream | null; demo: boolean }
   | { name: "upload" };
 
 function streamOf(route: Route): MediaStream | null {
-  if (route.name === "play" || route.name === "tuner") return route.stream;
+  if (route.name === "play" || route.name === "tuner" || route.name === "range") return route.stream;
   return null;
 }
 
@@ -61,6 +64,7 @@ export default function App() {
       play: "Practice — Amplifix",
       results: "Score — Amplifix",
       tuner: "Free tuner — Amplifix",
+      range: "Voice range — Amplifix",
       upload: "Upload a song — Amplifix",
     };
     document.title = route.name === "play" ? `${getSong(route.songId).title} — Amplifix` : titles[route.name];
@@ -77,6 +81,10 @@ export default function App() {
     if (current.dest === "tuner") {
       if (!stream) return;
       setRoute({ name: "tuner", attempt: Date.now(), stream });
+      return;
+    }
+    if (current.dest === "range") {
+      setRoute({ name: "range", attempt: Date.now(), stream, demo: mode === "demo" || !stream });
       return;
     }
     setRoute({
@@ -96,6 +104,7 @@ export default function App() {
         onPart={setPart}
         onStart={(songId) => setRoute({ name: "gate", dest: "play", songId })}
         onTuner={() => setRoute({ name: "gate", dest: "tuner" })}
+        onRange={() => setRoute({ name: "gate", dest: "range" })}
         onUpload={() => setRoute({ name: "upload" })}
       />
     );
@@ -147,6 +156,8 @@ export default function App() {
     );
   } else if (route.name === "tuner") {
     screen = <TunerScreen key={route.attempt} stream={route.stream} onExit={goHome} />;
+  } else if (route.name === "range") {
+    screen = <RangeScreen key={route.attempt} stream={route.stream} demo={route.demo} onExit={goHome} />;
   } else {
     screen = <UploadScreen onBack={goHome} />;
   }
