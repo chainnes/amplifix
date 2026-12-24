@@ -16,7 +16,16 @@ import {
 } from "../lib/contour.ts";
 import { filesFromDrop, filesFromList, songTitleFromFiles, splitStemAndLyricFiles, type PickedFile } from "../lib/localFiles.ts";
 import { ensureTimedLyrics, parseLyrics, serializeLrc, type LyricLine } from "../lib/lrc.ts";
-import { loadLyricSync, loadGoogleClientId, saveLyricSync } from "../lib/mixerStorage.ts";
+import {
+  cleanSongTitle,
+  lyricSourceLabel,
+  lyricsFromHit,
+  pickBestLrcLibHit,
+  rankLrcLibHits,
+  searchLrcLib,
+  type LrcLibHit,
+} from "../lib/lrclib.ts";
+import { loadLyricOffset, loadLyricSync, loadGoogleClientId, saveLyricOffset, saveLyricSync } from "../lib/mixerStorage.ts";
 import { formatCents, leanWord, spellMidi } from "../lib/pitch.ts";
 import { loadRangeHistory } from "../lib/rangeHistory.ts";
 import {
@@ -90,6 +99,12 @@ export function StemMixerScreen({ onBack }: Props) {
   const [tapMode, setTapMode] = useState(false);
   const [tapIndex, setTapIndex] = useState(0);
   const [dragOver, setDragOver] = useState(false);
+  const [lyricSource, setLyricSource] = useState<string | null>(null);
+  const [lyricLoading, setLyricLoading] = useState(false);
+  const [lyricOffset, setLyricOffset] = useState(0);
+  const [lyricQuery, setLyricQuery] = useState("");
+  const [lyricMatches, setLyricMatches] = useState<LrcLibHit[]>([]);
+  const [lyricSearching, setLyricSearching] = useState(false);
 
   const mixerRef = useRef<StemMixerEngine | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -104,6 +119,8 @@ export function StemMixerScreen({ onBack }: Props) {
   const folderRef = useRef<HTMLInputElement | null>(null);
   const tapLineRef = useRef<() => void>(() => {});
   const togglePlayRef = useRef<() => void>(() => {});
+  const lyricFetchRef = useRef(0);
+  const songIdRef = useRef<string | null>(null);
 
   contourRef.current = contour;
   tapModeRef.current = tapMode;
@@ -232,6 +249,11 @@ export function StemMixerScreen({ onBack }: Props) {
     const rawLyrics = saved && saved.length > 0 ? saved : next.lyrics;
     const lyrics = ensureTimedLyrics(rawLyrics, mixer.duration());
     const prepared = { ...next, lyrics };
+    songIdRef.current = next.id;
+    setLyricOffset(loadLyricOffset(next.id));
+    setLyricQuery(cleanSongTitle(next.title));
+    setLyricMatches([]);
+    setLyricSource(saved && saved.length > 0 ? "Saved lyrics" : lyrics.length > 0 ? "Song lyrics" : null);
     if (practice) {
       mutedFix(prepared, practice.id, mutePractice, mixer);
       void analyzePractice(next.id, practice);
@@ -241,6 +263,42 @@ export function StemMixerScreen({ onBack }: Props) {
     setTapIndex(0);
     setTapMode(false);
     window.scrollTo(0, 0);
+    if (lyrics.length === 0 && next.id !== DEMO_SONG_ID) {
+      void fetchOnlineLyrics(next.id, next.title, mixer.duration());
+    } else {
+      setLyricLoading(false);
+    }
+  }
+
+  async function fetchOnlineLyrics(songId: string, title: string, songDuration: number, query = cleanSongTitle(title)) {
+    const requestId = lyricFetchRef.current + 1;
+    lyricFetchRef.current = requestId;
+    setLyricLoading(true);
+    setLyricSource("Looking up synced lyrics…");
+    try {
+      const hits = await searchLrcLib(query);
+      if (lyricFetchRef.current !== requestId || songIdRef.current !== songId) return;
+      const ranked = rankLrcLibHits(hits, songDuration, query);
+      setLyricMatches(ranked);
+      const best = pickBestLrcLibHit(hits, songDuration, query);
+      if (!best) {
+        setLyricSource("No online lyrics found");
+        return;
+      }
+      applyHit(songId, best, songDuration);
+    } catch (caught) {
+      if (lyricFetchRef.current !== requestId || songIdRef.current !== songId) return;
+      setLyricSource(caught instanceof Error ? caught.message : "Could not reach LRCLIB");
+    } finally {
+      if (lyricFetchRef.current === requestId) setLyricLoading(false);
+    }
+  }
+
+  function applyHit(songId: string, hit: LrcLibHit, songDuration: number) {
+    const parsed = lyricsFromHit(hit, songDuration);
+    setSong((current) => (current && current.id === songId ? { ...current, lyrics: parsed.lines } : current));
+    saveLyricSync(songId, parsed.lines);
+    setLyricSource(lyricSourceLabel(hit, parsed.synced));
   }
 
   function mutedFix(current: SongState, id: string, mute: boolean, mixer: StemMixerEngine | null) {
@@ -456,7 +514,28 @@ export function StemMixerScreen({ onBack }: Props) {
     const lyrics = ensureTimedLyrics(parseLyrics(text).lines, duration || mixerRef.current?.duration() || 0);
     setSong({ ...song, lyrics });
     saveLyricSync(song.id, lyrics);
+    setLyricSource("Custom lyrics");
     setTapIndex(0);
+  }
+
+  async function searchLyricMatches() {
+    if (!song) return;
+    setLyricSearching(true);
+    try {
+      const hits = await searchLrcLib(lyricQuery);
+      setLyricMatches(rankLrcLibHits(hits, duration || mixerRef.current?.duration() || 0, lyricQuery));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not search LRCLIB.");
+    } finally {
+      setLyricSearching(false);
+    }
+  }
+
+  function nudgeLyricOffset(next: number) {
+    if (!song) return;
+    const rounded = Math.round(next * 10) / 10;
+    setLyricOffset(rounded);
+    saveLyricOffset(song.id, rounded);
   }
 
   function exportLyrics() {
@@ -640,6 +719,12 @@ export function StemMixerScreen({ onBack }: Props) {
               songTime={songTime}
               tapMode={tapMode}
               tapIndex={tapIndex < 0 ? 0 : tapIndex}
+              sourceLabel={lyricSource}
+              loading={lyricLoading}
+              offsetSec={lyricOffset}
+              searchQuery={lyricQuery}
+              matches={lyricMatches}
+              searching={lyricSearching}
               onPaste={applyLyrics}
               onUpload={applyLyrics}
               onToggleTap={() => {
@@ -648,6 +733,13 @@ export function StemMixerScreen({ onBack }: Props) {
               }}
               onTap={tapLine}
               onExport={exportLyrics}
+              onOffset={nudgeLyricOffset}
+              onSearchQuery={setLyricQuery}
+              onSearch={() => void searchLyricMatches()}
+              onPickMatch={(hit) => {
+                if (!song) return;
+                applyHit(song.id, hit, duration || mixerRef.current?.duration() || 0);
+              }}
             />
             <div className="guide-hud">
               <p>

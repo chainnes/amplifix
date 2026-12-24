@@ -2,6 +2,7 @@ import { GOOGLE_API_KEY_KEY, GOOGLE_CLIENT_ID_KEY, envGoogleApiKey, envGoogleCli
 import type { LyricLine } from "./lrc.ts";
 
 export const LYRIC_SYNC_PREFIX = "amplifix.lyricSync.";
+export const LYRIC_OFFSET_PREFIX = "amplifix.lyricOffset.";
 
 export type MixerStore = {
   getItem(key: string): string | null;
@@ -83,6 +84,31 @@ export function saveLyricSync(songId: string, lines: readonly LyricLine[], store
   if (!store) return;
   try {
     store.setItem(lyricSyncKey(songId), JSON.stringify(lines));
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+export function lyricOffsetKey(songId: string): string {
+  return `${LYRIC_OFFSET_PREFIX}${songId}`;
+}
+
+export function loadLyricOffset(songId: string, store: MixerStore | null = browserStore()): number {
+  if (!store) return 0;
+  try {
+    const raw = store.getItem(lyricOffsetKey(songId));
+    if (raw == null || raw === "") return 0;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveLyricOffset(songId: string, offsetSec: number, store: MixerStore | null = browserStore()) {
+  if (!store) return;
+  try {
+    store.setItem(lyricOffsetKey(songId), String(offsetSec));
   } catch {
     // Ignore storage failures.
   }

@@ -533,6 +533,22 @@ footer { margin-top: 28px; }
   align-items: center;
 }
 .karaoke-head h2 { margin: 0; font-size: 0.95rem; }
+.lyric-badge {
+  margin: 2px 0 0;
+  color: var(--gold);
+  font-size: 0.78rem;
+}
+.lyric-offset {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.lyric-offset .ghost { min-height: 34px; padding: 4px 10px; }
+.lyric-matches { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
 .lyrics-actions .ghost, .lyrics-actions .toggle {
   min-height: 36px;
   padding: 6px 10px;
