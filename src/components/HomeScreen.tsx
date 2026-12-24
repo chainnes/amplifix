@@ -11,10 +11,10 @@ type Props = {
   onStart: (songId: string) => void;
   onTuner: () => void;
   onRange: () => void;
-  onUpload: () => void;
+  onMixer: () => void;
 };
 
-export function HomeScreen({ part, onPart, onStart, onTuner, onRange, onUpload }: Props) {
+export function HomeScreen({ part, onPart, onStart, onTuner, onRange, onMixer }: Props) {
   return (
     <div className="home">
       <p className="lede">
@@ -102,10 +102,13 @@ export function HomeScreen({ part, onPart, onStart, onTuner, onRange, onUpload }
               Find your lowest and highest comfortable notes, see a voice-type suggestion, and match a song part.
             </span>
           </button>
-          <button type="button" className="also soon-card" onClick={onUpload}>
-            <span className="kicker">Coming soon</span>
-            <span className="song-title">Upload a song</span>
-            <span className="song-copy">Not available yet. Opens a short explanation. It does not read a file.</span>
+          <button type="button" className="also" onClick={onMixer}>
+            <span className="kicker">Practice</span>
+            <span className="song-title">Stem mixer</span>
+            <span className="song-copy">
+              Load choir stems from Google Drive or this device, mix the parts, follow a scrolling pitch guide, and
+              sing with synced lyrics.
+            </span>
           </button>
         </div>
       </section>

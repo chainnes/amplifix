@@ -7,8 +7,8 @@ import { MicGate } from "./components/MicGate.tsx";
 import { PlayScreen } from "./components/PlayScreen.tsx";
 import { RangeScreen } from "./components/RangeScreen.tsx";
 import { ResultsScreen } from "./components/ResultsScreen.tsx";
+import { StemMixerScreen } from "./components/StemMixerScreen.tsx";
 import { TunerScreen } from "./components/TunerScreen.tsx";
-import { UploadScreen } from "./components/UploadScreen.tsx";
 import { getSong } from "./data/songs.ts";
 import { loadFlag, loadLatencyPreference, loadPart, saveFlag, saveLatency, savePart } from "./lib/storage.ts";
 import type { PartId, SessionMode } from "./types.ts";
@@ -22,7 +22,7 @@ type Route =
   | { name: "results"; result: RunResult }
   | { name: "tuner"; attempt: number; stream: MediaStream }
   | { name: "range"; attempt: number; stream: MediaStream | null; demo: boolean }
-  | { name: "upload" };
+  | { name: "mixer" };
 
 function streamOf(route: Route): MediaStream | null {
   if (route.name === "play" || route.name === "tuner" || route.name === "range") return route.stream;
@@ -65,7 +65,7 @@ export default function App() {
       results: "Score — Amplifix",
       tuner: "Free tuner — Amplifix",
       range: "Voice range — Amplifix",
-      upload: "Upload a song — Amplifix",
+      mixer: "Stem mixer — Amplifix",
     };
     document.title = route.name === "play" ? `${getSong(route.songId).title} — Amplifix` : titles[route.name];
   }, [route]);
@@ -105,7 +105,7 @@ export default function App() {
         onStart={(songId) => setRoute({ name: "gate", dest: "play", songId })}
         onTuner={() => setRoute({ name: "gate", dest: "tuner" })}
         onRange={() => setRoute({ name: "gate", dest: "range" })}
-        onUpload={() => setRoute({ name: "upload" })}
+        onMixer={() => setRoute({ name: "mixer" })}
       />
     );
   } else if (route.name === "gate") {
@@ -158,8 +158,8 @@ export default function App() {
     screen = <TunerScreen key={route.attempt} stream={route.stream} onExit={goHome} />;
   } else if (route.name === "range") {
     screen = <RangeScreen key={route.attempt} stream={route.stream} demo={route.demo} onExit={goHome} />;
-  } else {
-    screen = <UploadScreen onBack={goHome} />;
+  } else if (route.name === "mixer") {
+    screen = <StemMixerScreen onBack={goHome} />;
   }
 
   return (
@@ -186,7 +186,7 @@ export default function App() {
       </header>
       <main id="content">{screen}</main>
       <footer>
-        <p>Pitch is measured on this device. Nothing is recorded or uploaded.</p>
+        <p>Pitch is measured on this device. Drive stems stay in this browser after download.</p>
       </footer>
     </div>
   );
