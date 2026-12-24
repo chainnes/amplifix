@@ -15,7 +15,7 @@ What you can do today:
 - Get a score for the run: per note, per phrase, streak, and where you were most often flat or sharp.
 - Use a free tuner, check your comfortable voice range, or preview scoring with a labeled demo singer when no microphone is available.
 
-What is not built yet is listed under [Roadmap](#roadmap-requested-december-6-2026). The home screen still has an upload entry, and it is only a "coming soon" placeholder. It does not read a file.
+The stem mixer, scrolling pitch guide, synced lyrics, and Google Drive folder picker are in the prototype. Sheet-music upload and source separation are still planned.
 
 ## Features
 
@@ -34,7 +34,8 @@ What is not built yet is listed under [Roadmap](#roadmap-requested-december-6-20
 - **Voice range detector.** Find the lowest and highest notes that feel comfortable, either with a guided two-step hold or a free sweep. Amplifix suggests a voice type, recommends a built-in song part, and keeps a history of check-ins on this device. A labeled demo voice can run the same flow without a microphone.
 - **Demo singer.** A scripted pitch line, clearly labeled, so scoring can be previewed without a microphone. It is not your voice.
 - **Listen only.** Hear the guide and watch the lane. No score.
-- **Upload a song.** A placeholder, labeled coming soon. It does not read a file. Sheet-music upload and source separation are planned in the roadmap below. They are not implemented.
+- **Stem mixer.** Load a song from the built-in demo, a local folder, or Google Drive. Mix each stem with volume, mute, and solo. Follow a Smule-style scrolling pitch guide for the part you are practicing, with optional live microphone overlay, and sing along to synced lyrics.
+- **Google Drive folder picker.** Sign in with Google using a read-only Drive scope, browse My Drive or Shared with me, open a song folder, and load its audio stems plus any `.lrc` or `.txt` lyrics. The Client ID can come from `VITE_GOOGLE_CLIENT_ID` or from the in-app Drive settings drawer.
 
 ## Run it
 
@@ -48,7 +49,7 @@ npm run dev
 The dev server is [http://127.0.0.1:4317](http://127.0.0.1:4317).
 
 ```bash
-npm test          # pitch math, scoring, song data, voice range
+npm test          # pitch math, scoring, song data, voice range, stems, lyrics, contour
 npm run lint
 npm run build     # writes the static site to dist/
 npm run preview   # serves dist/ on port 4317
@@ -58,13 +59,18 @@ npm run preview   # serves dist/ on port 4317
 
 ### Cloudflare Pages
 
-This is a static site. No environment variables.
+This is a static site. The stem mixer works without environment variables: use the demo song, local files, or paste a Google OAuth Client ID in Drive settings.
+
+Optional build-time variables:
+
+- `VITE_GOOGLE_CLIENT_ID` — Google OAuth Web client ID for Drive sign-in
+- `VITE_GOOGLE_API_KEY` — optional; the built-in folder browser does not need it
 
 - Build command: `npm run build`
 - Output directory: `dist`
 - Framework preset: Vite, if the dashboard offers it
 
-The microphone needs HTTPS (Pages provides that) or `localhost`.
+The microphone needs HTTPS (Pages provides that) or `localhost`. Google sign-in also needs that origin listed on the OAuth client.
 
 ## How pitch detection works
 
@@ -116,15 +122,11 @@ Upload a photo or PDF of a score. A server runs optical music recognition, using
 
 ### 2. Recorded-stems mixer
 
-When a group already has sung recordings for each voice, load them as WAV files. The part names used by one real set are SOP, MZS, ALT, TEN, BAS, and BTX, plus a mixdown. Each stem has its own volume, solo, and mute. If no recordings are loaded, the piano-style guide that the prototype already synthesizes stays on. Real recordings are supplied by the user and stay on the device. They are not bundled with the app, because of copyright.
-
-**Approach.** Decode each WAV in the browser with the Web Audio API into an `AudioBuffer`. Each stem feeds its own `GainNode`. Solo and mute switch those gains. Nothing is uploaded. An empty stem set keeps the current oscillator guide.
+This is now in the prototype as the Stem mixer. Load choir stems from Google Drive, a local folder, or the built-in demo. Each stem has volume, mute, solo, and a practice-part choice. See **How the stem mixer works** below.
 
 ### 3. Scrolling pitch guide with lyrics
 
-A Smule / WeSing style view: one continuous pitch line taken from the score, with the lyric highlighted as the playhead moves, and live scoring against the part you are singing.
-
-**Approach.** Build the contour and the lyric spans from the MusicXML (or from the note data the prototype already uses). Draw that line on the existing canvas lane and highlight the active syllable. Keep the current cents scoring, and score only the singer's part.
+This is now in the prototype on the Stem mixer screen. The pitch contour is extracted from the selected stem in the browser, the lyrics scroll with playback, and Tap-to-sync can stamp plain lyrics. Sheet-music / MusicXML pitch guides are still planned with item 1.
 
 ### 4. Voice range detector
 
@@ -144,14 +146,14 @@ Make Amplifix a Progressive Web App: a web app manifest, a service worker, and a
 - **Equal temperament only.** A cappella chords are often tuned justly (a pure fifth is about 2 cents wide of equal temperament). This app does not score just intonation.
 - **Latency is one slider.** It is not a measured round trip. Browsers also pause analysis when the tab is in the background, so keep the tab visible while you sing.
 - **The guide is an oscillator**, not a choir. Count-in clicks are simple beeps.
-- **No lyrics on the lane.** Phrase names (Silent night, Holy night, and so on) show above the staff.
-- **No saved scores, no accounts, no network calls** from the app itself. Fonts are bundled.
-- **Upload and source separation are not built.** The screen says so and does not pretend to accept a file.
+- **No lyrics on the practice lane.** Phrase names (Silent night, Holy night, and so on) show above the staff. Synced lyrics live on the Stem mixer screen.
+- **No saved scores and no accounts.** Fonts are bundled. Google Drive is the only network call, and only after you sign in.
+- **Source separation is not built.** The Stem mixer expects stems you already have.
 - **The demo singer is scripted.** Its score is a preview of the results screen.
 
 ## Privacy
 
-`getUserMedia` is requested only after you choose “Use microphone,” and the reason is explained first. Echo cancellation, noise suppression, and auto gain are turned off because they distort pitch. Audio is processed in memory and dropped when you leave the exercise, the tuner, or the range detector. Nothing is written to a server. The `localStorage` keys are your last part, guide and harmony toggles, an optional mic-delay setting, and saved voice-range check-ins.
+`getUserMedia` is requested only after you choose “Use microphone,” and the reason is explained first. Echo cancellation, noise suppression, and auto gain are turned off because they distort pitch. Audio is processed in memory and dropped when you leave the exercise, the tuner, the range detector, or the stem mixer. Nothing is written to an Amplifix server. Google Drive downloads stay in the browser. The `localStorage` keys are your last part, guide and harmony toggles, an optional mic-delay setting, saved voice-range check-ins, an optional Google Client ID, and tap-to-sync lyric timestamps.
 
 ## License of the music
 
@@ -161,4 +163,14 @@ The Silent Night melody and the usual English lyric are public domain. The four-
 
 The range screen uses the same microphone path as the tuner. `PitchReader` copies the mic audio, `pitchy` estimates pitch with the McLeod method, and a reading is kept only when clarity is high enough. Guided mode asks for the lowest comfortable note, then the highest. A note locks after it stays steady for about 1.2 seconds. Brief dropouts, pitch glitches, and octave jumps do not reset that hold. Free sweep keeps any note that stays stable for about half a second and stretches the lowest and highest ends. The demo voice feeds a scripted MIDI line into the same lock logic.
 
-After both ends are known, Amplifix classifies the span as soprano, mezzo-soprano, alto, tenor, baritone, or bass, then compares that span with the soprano, alto, tenor, and bass lines in the built-in songs. Completed checks are stored in `localStorage` with the date, notes, span, and voice type.
+After both ends are known, Amplifix classifies the span as soprano, mezzo-soprano, alto, tenor, baritone, or bass, then compares that span with the soprano, alto, tenor, and bass lines in the built-in songs. Completed checks are stored in `localStorage` with the date, notes, span, and voice type. The Stem mixer can read the latest saved range and mark notes that sit outside it.
+
+## How the stem mixer works
+
+**Loading.** The demo song is synthesized in the browser as four voice-part buffers plus a muted mix-down, so the mixer can be tried with one click. Local files can be dropped or picked, including a folder. Google Drive uses Google Identity Services in the token model: the page asks for `drive.readonly`, then lists folders with Drive API v3. Shared with me is a separate root from My Drive, which is how a folder such as `Amplify_Google Drive > Repertoire` shows up. Opening a song folder downloads each audio stem and any `.lrc` or `.txt` file with the access token. Filenames such as `Basses nga niii.m4a` or `Mix Down nga niii!` are tagged automatically, and the tag can be changed.
+
+**Playback.** Each decoded `AudioBuffer` gets its own `AudioBufferSourceNode` and `GainNode`. Play starts every source at the same audio-clock time and the same offset, so the parts stay locked. Pause remembers the song time. Seek, speed change, and A-B loop restart the sources from the new offset. Solo keeps only the soloed stems audible.
+
+**Pitch guide.** When you pick a practice part, Amplifix resamples that stem and runs the same McLeod pitch detector used by the tuner, offline, across the buffer. The frames are smoothed and grouped into note bars, then cached so switching back to that stem is instant. A canvas redraws the bars against a NOW playhead. The microphone, or the labeled demo singer, draws a live line on top. If a voice-range check is saved, notes outside that range are marked.
+
+**Lyrics.** The sing-along stage keeps the pitch guide and a karaoke lyric strip on screen together. An `.lrc` file supplies timestamps. If a loaded song has no lyric file, Amplifix cleans the folder title and searches the public LRCLIB API for synced lyrics, preferring a timestamped match with a similar duration. Plain LRCLIB lyrics are spread across the song. A match picker can switch versions, and a lyrics offset nudges studio timing to an a cappella intro. Paste, `.lrc` upload, and Tap-to-sync remain available. Timestamps can be exported as a new `.lrc` file.
