@@ -15,7 +15,7 @@ import {
   type PitchContour,
 } from "../lib/contour.ts";
 import { filesFromDrop, filesFromList, songTitleFromFiles, splitStemAndLyricFiles, type PickedFile } from "../lib/localFiles.ts";
-import { parseLyrics, serializeLrc, type LyricLine } from "../lib/lrc.ts";
+import { ensureTimedLyrics, parseLyrics, serializeLrc, type LyricLine } from "../lib/lrc.ts";
 import { loadLyricSync, loadGoogleClientId, saveLyricSync } from "../lib/mixerStorage.ts";
 import { formatCents, leanWord, spellMidi } from "../lib/pitch.ts";
 import { loadRangeHistory } from "../lib/rangeHistory.ts";
@@ -229,7 +229,8 @@ export function StemMixerScreen({ onBack }: Props) {
     const practice = next.stems.find((stem) => stem.tag === preferred) ?? next.stems[0] ?? null;
     setPracticeId(practice?.id ?? null);
     const saved = loadLyricSync(next.id);
-    const lyrics = saved && saved.length > 0 ? saved : next.lyrics;
+    const rawLyrics = saved && saved.length > 0 ? saved : next.lyrics;
+    const lyrics = ensureTimedLyrics(rawLyrics, mixer.duration());
     const prepared = { ...next, lyrics };
     if (practice) {
       mutedFix(prepared, practice.id, mutePractice, mixer);
@@ -239,6 +240,7 @@ export function StemMixerScreen({ onBack }: Props) {
     }
     setTapIndex(0);
     setTapMode(false);
+    window.scrollTo(0, 0);
   }
 
   function mutedFix(current: SongState, id: string, mute: boolean, mixer: StemMixerEngine | null) {
@@ -283,6 +285,8 @@ export function StemMixerScreen({ onBack }: Props) {
         stems,
         lyrics: DEMO_LYRICS,
       });
+      mixerRef.current?.play();
+      setPlaying(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The demo song could not start.");
     } finally {
@@ -447,12 +451,12 @@ export function StemMixerScreen({ onBack }: Props) {
     if (nextIndex >= lyrics.length) setTapMode(false);
   }
 
-  function pasteLyrics(text: string) {
+  function applyLyrics(text: string) {
     if (!song) return;
-    const lyrics = parseLyrics(text).lines;
+    const lyrics = ensureTimedLyrics(parseLyrics(text).lines, duration || mixerRef.current?.duration() || 0);
     setSong({ ...song, lyrics });
     saveLyricSync(song.id, lyrics);
-    setTapIndex(lyrics.findIndex((line) => line.time == null));
+    setTapIndex(0);
   }
 
   function exportLyrics() {
@@ -549,7 +553,7 @@ export function StemMixerScreen({ onBack }: Props) {
         </div>
       ) : (
         <>
-          <section className="transport panel">
+          <section className="transport panel mixer-transport">
             <div className="transport-row">
               <button type="button" className="primary" onClick={togglePlay}>
                 {playing ? "Pause" : "Play"}
@@ -582,51 +586,69 @@ export function StemMixerScreen({ onBack }: Props) {
                 onChange={(event) => seek(Number(event.target.value))}
               />
             </label>
-            <div className="loop-row">
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setLoopA(songTime);
-                  mixerRef.current?.setLoop(songTime, loopB);
-                }}
-              >
-                Set A {loopA != null ? formatTime(loopA) : ""}
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setLoopB(songTime);
-                  mixerRef.current?.setLoop(loopA, songTime);
-                }}
-              >
-                Set B {loopB != null ? formatTime(loopB) : ""}
-              </button>
-              <button
-                type="button"
-                className="ghost"
-                onClick={() => {
-                  setLoopA(null);
-                  setLoopB(null);
-                  mixerRef.current?.setLoop(null, null);
-                }}
-              >
-                Clear loop
-              </button>
-            </div>
+            <details className="loop-details">
+              <summary>A-B loop{loopA != null || loopB != null ? " on" : ""}</summary>
+              <div className="loop-row">
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => {
+                    setLoopA(songTime);
+                    mixerRef.current?.setLoop(songTime, loopB);
+                  }}
+                >
+                  Set A {loopA != null ? formatTime(loopA) : ""}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => {
+                    setLoopB(songTime);
+                    mixerRef.current?.setLoop(loopA, songTime);
+                  }}
+                >
+                  Set B {loopB != null ? formatTime(loopB) : ""}
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  onClick={() => {
+                    setLoopA(null);
+                    setLoopB(null);
+                    mixerRef.current?.setLoop(null, null);
+                  }}
+                >
+                  Clear loop
+                </button>
+              </div>
+            </details>
           </section>
 
-          <section className="guide-panel">
+          <section className="guide-panel sing-stage">
             <div className="guide-head">
               <div>
-                <p className="kicker">Pitch guide</p>
+                <p className="kicker">Sing along</p>
                 <h2>{practiceStem ? `${STEM_TAG_LABEL[practiceStem.tag]} · ${practiceStem.name}` : "Pick a practice part"}</h2>
               </div>
               <p className="accuracy">{accuracy == null ? "Accuracy —" : `Accuracy ${accuracy}%`}</p>
             </div>
             {analyzing ? <p className="banner">Reading the pitch of this stem…</p> : null}
             <canvas ref={canvasRef} className="pitch-guide" aria-label="Scrolling pitch guide" />
+            <LyricsPanel
+              key={song.id}
+              lines={song.lyrics}
+              songTime={songTime}
+              tapMode={tapMode}
+              tapIndex={tapIndex < 0 ? 0 : tapIndex}
+              onPaste={applyLyrics}
+              onUpload={applyLyrics}
+              onToggleTap={() => {
+                setTapMode((value) => !value);
+                setTapIndex(0);
+              }}
+              onTap={tapLine}
+              onExport={exportLyrics}
+            />
             <div className="guide-hud">
               <p>
                 {liveLabel}
@@ -651,9 +673,7 @@ export function StemMixerScreen({ onBack }: Props) {
                 your comfortable notes
                 {rangeFit.outsideNames.length > 0 ? `. Outside: ${rangeFit.outsideNames.join(", ")}` : "."}
               </p>
-            ) : (
-              <p className="hint">Save a voice range check to see how this stem fits your comfortable notes.</p>
-            )}
+            ) : null}
           </section>
 
           <div className="mixer-body">
@@ -722,20 +742,6 @@ export function StemMixerScreen({ onBack }: Props) {
                 </article>
               ))}
             </section>
-
-            <LyricsPanel
-              lines={song.lyrics}
-              songTime={songTime}
-              tapMode={tapMode}
-              tapIndex={tapIndex < 0 ? 0 : tapIndex}
-              onPaste={pasteLyrics}
-              onToggleTap={() => {
-                setTapMode((value) => !value);
-                setTapIndex(song.lyrics.findIndex((line) => line.time == null) === -1 ? 0 : song.lyrics.findIndex((line) => line.time == null));
-              }}
-              onTap={tapLine}
-              onExport={exportLyrics}
-            />
           </div>
 
           <div className="actions">

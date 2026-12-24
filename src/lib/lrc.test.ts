@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   activeLyricIndex,
   applyTapTimes,
+  distributeLyricTimes,
+  ensureTimedLyrics,
   formatLrcTime,
+  karaokeLyricWindow,
   looksLikeLrc,
   lyricsAreSynced,
   parseLrc,
@@ -83,5 +86,39 @@ describe("tap to sync helpers", () => {
     expect(synced[2]?.time).toBeNull();
     expect(lyricsAreSynced(synced)).toBe(false);
     expect(lyricsAreSynced(applyTapTimes(lines, [1, 2, 3]))).toBe(true);
+  });
+});
+
+describe("fallback lyric timing and karaoke window", () => {
+  it("spreads plain lyrics evenly across the song duration", () => {
+    const timed = distributeLyricTimes(parsePlainLyrics("One\nTwo\nThree\nFour"), 20);
+    expect(lyricsAreSynced(timed)).toBe(true);
+    expect(timed[0]?.time ?? 0).toBeGreaterThanOrEqual(0);
+    expect(timed[1]?.time ?? 0).toBeGreaterThan(timed[0]?.time ?? 0);
+    expect(timed[3]?.time ?? 0).toBeLessThan(20);
+    expect((timed[2]?.time ?? 0) - (timed[1]?.time ?? 0)).toBeCloseTo((timed[1]?.time ?? 0) - (timed[0]?.time ?? 0), 5);
+  });
+
+  it("keeps existing LRC timestamps and only fills missing ones", () => {
+    const mixed = ensureTimedLyrics(
+      [
+        { time: 1.5, text: "Timed" },
+        { time: null, text: "Plain" },
+      ],
+      12,
+    );
+    expect(mixed[0]?.time).toBe(1.5);
+    expect(mixed[1]?.time).not.toBeNull();
+  });
+
+  it("shows the opening line before playback reaches its timestamp", () => {
+    const lines = [
+      { time: 0.8, text: "Hold the chord" },
+      { time: 4, text: "Every part" },
+    ];
+    expect(karaokeLyricWindow(lines, 0).active?.text).toBe("Hold the chord");
+    expect(karaokeLyricWindow(lines, 0).next?.text).toBe("Every part");
+    expect(karaokeLyricWindow(lines, 4.1).previous?.text).toBe("Hold the chord");
+    expect(karaokeLyricWindow(lines, 4.1).active?.text).toBe("Every part");
   });
 });

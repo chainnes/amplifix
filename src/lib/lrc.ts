@@ -126,3 +126,43 @@ export function nextUntimedIndex(lines: readonly LyricLine[]): number {
 export function lyricsAreSynced(lines: readonly LyricLine[]): boolean {
   return lines.length > 0 && lines.every((line) => line.time != null);
 }
+
+/** Spread untimed lines evenly across the song so they can scroll before Tap-to-Sync. */
+export function distributeLyricTimes(lines: readonly LyricLine[], duration: number): LyricLine[] {
+  if (lines.length === 0) return [];
+  const span = Math.max(duration, lines.length * 1.6, 1);
+  const start = Math.min(0.35, span * 0.03);
+  const usable = Math.max(0.4, span - start - 0.35);
+  return lines.map((line, index) => ({
+    text: line.text,
+    time: line.time ?? start + (usable * index) / lines.length,
+  }));
+}
+
+export function ensureTimedLyrics(lines: readonly LyricLine[], duration: number): LyricLine[] {
+  if (lines.length === 0) return [];
+  if (lyricsAreSynced(lines)) return lines.map((line) => ({ ...line }));
+  return distributeLyricTimes(lines, duration);
+}
+
+export type KaraokeWindow = {
+  previous: LyricLine | null;
+  active: LyricLine | null;
+  next: LyricLine | null;
+  activeIndex: number;
+};
+
+/** Current karaoke window. Before the first timestamp, preview the opening line. */
+export function karaokeLyricWindow(lines: readonly LyricLine[], time: number): KaraokeWindow {
+  if (lines.length === 0) {
+    return { previous: null, active: null, next: null, activeIndex: -1 };
+  }
+  let activeIndex = activeLyricIndex(lines, time);
+  if (activeIndex < 0) activeIndex = 0;
+  return {
+    previous: activeIndex > 0 ? (lines[activeIndex - 1] ?? null) : null,
+    active: lines[activeIndex] ?? null,
+    next: lines[activeIndex + 1] ?? null,
+    activeIndex,
+  };
+}
