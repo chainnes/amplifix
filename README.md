@@ -162,3 +162,34 @@ The Silent Night melody and the usual English lyric are public domain. The four-
 The range screen uses the same microphone path as the tuner. `PitchReader` copies the mic audio, `pitchy` estimates pitch with the McLeod method, and a reading is kept only when clarity is high enough. Guided mode asks for the lowest comfortable note, then the highest. A note locks after it stays steady for about 1.2 seconds. Brief dropouts, pitch glitches, and octave jumps do not reset that hold. Free sweep keeps any note that stays stable for about half a second and stretches the lowest and highest ends. The demo voice feeds a scripted MIDI line into the same lock logic.
 
 After both ends are known, Amplifix classifies the span as soprano, mezzo-soprano, alto, tenor, baritone, or bass, then compares that span with the soprano, alto, tenor, and bass lines in the built-in songs. Completed checks are stored in `localStorage` with the date, notes, span, and voice type.
+
+---
+
+## Portfolio summary
+
+**Amplifix** is listed on [charlenecordero.com/portfolio](https://charlenecordero.com/portfolio) under **Full-Stack Web Apps**.
+
+A sing-along pitch and note-checking web app for musicians: a scrolling note lane, live microphone pitch tracking, a cents tuner, and scoring.
+
+- **Portfolio status:** Live
+- **Live demo:** [https://amplifix.pages.dev](https://amplifix.pages.dev)
+- **Portfolio tags:** React, TypeScript, Vite, Web Audio API
+
+## Architecture
+
+```mermaid
+flowchart LR
+  U[User] --> A[Amplifix]
+  A --> O[Output]
+```
+
+## Tech stack
+
+- React
+- TypeScript
+- Vite
+- Web Audio API
+
+## Author
+
+Charlene Cordero — [charlenecordero.com](https://charlenecordero.com) · [Portfolio](https://charlenecordero.com/portfolio) · GitHub [@chainnes](https://github.com/chainnes)
